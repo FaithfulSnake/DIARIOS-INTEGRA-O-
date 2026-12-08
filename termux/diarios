@@ -1,0 +1,3 @@
+#!/bin/sh
+# Atalho para rodar sem instalar: ./termux/diarios [comando]
+exec node "$(dirname "$0")/diarios.mjs" "$@"

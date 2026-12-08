@@ -1,0 +1,90 @@
+{
+ "timbrado": "duplo",
+ "saida": "/mnt/user-data/outputs/INFORMATIVO_ESPERANTINOPOLIS_DESPESA_COM_PESSOAL.docx",
+ "titulo": "GASTO COM PESSOAL ACIMA DO LIMITE PRUDENCIAL",
+ "municipio": "Município de Esperantinópolis/MA",
+ "gestor": "Prefeita Simone Vargas Carneiro de Lima",
+ "fonte": "Resultado de Fiscalização – Processo nº 4025/2026/TCE-MA  •  publicado em 30/07/2026",
+ "perg1": "DO QUE SE TRATA?",
+ "trata": [
+  [
+   [
+    "A cada quatro meses, o Município informa ao Tribunal quanto gastou com pessoal — medido em "
+   ],
+   [
+    "percentual da Receita Corrente Líquida",
+    true
+   ],
+   [
+    ". Esperantinópolis ultrapassou o segundo dos três patamares da lei, e o Tribunal "
+   ],
+   [
+    "determinou fiscalização específica",
+    true
+   ],
+   [
+    "."
+   ]
+  ]
+ ],
+ "perg2": "QUANTO ESPERANTINÓPOLIS ESTÁ GASTANDO E ATÉ ONDE PODE?",
+ "num": "53,76%",
+ "numL2": "2,46 pontos percentuais acima do limite prudencial, que é de 51,30%",
+ "numL3": "A 0,24 ponto do limite legal. As proibições já estão em vigor.",
+ "perg3": "ATÉ ONDE É PERMITIDO GASTAR?",
+ "patamares": [
+  {
+   "pct": "48,60%",
+   "nome": "LIMITE DE ALERTA",
+   "txt": "Primeiro aviso. O Município já passou por ele.",
+   "aqui": false
+  },
+  {
+   "pct": "51,30%",
+   "nome": "LIMITE PRUDENCIAL",
+   "txt": "Esperantinópolis está aqui. As proibições já se aplicam.",
+   "aqui": true
+  },
+  {
+   "pct": "54,00%",
+   "nome": "LIMITE LEGAL",
+   "txt": "A 0,24 ponto. Bloqueia transferências voluntárias e crédito.",
+   "aqui": false
+  }
+ ],
+ "perg4": "O QUE A PREFEITA PRECISA FAZER?",
+ "acoes": [
+  {
+   "tit": "Cumprir as vedações",
+   "txt": "Nenhum reajuste, cargo novo, hora extra ou contratação."
+  },
+  {
+   "tit": "Levantar a folha",
+   "txt": "Mapear cargos, contratos temporários e gratificações."
+  },
+  {
+   "tit": "Elaborar plano de recondução",
+   "txt": "Fixar as medidas e o cronograma de redução por ato formal."
+  },
+  {
+   "tit": "Instruir a fiscalização",
+   "txt": "Reunir documentos e constituir defesa no Processo nº 4025/2026."
+  }
+ ],
+ "perg5": "O QUE ACONTECE SE NADA FOR FEITO?",
+ "consequencias": [
+  {
+   "tit": "As proibições já estão valendo — não são risco futuro",
+   "txt": "Estão vedados aumento da despesa com pessoal, criação de cargo, reajuste, hora extra e admissão de servidor (art. 22 da LRF)."
+  },
+  {
+   "tit": "A fiscalização específica já foi determinada",
+   "txt": "O Tribunal determinou processo próprio, com auditoria e apuração de responsabilidades."
+  },
+  {
+   "tit": "O prazo de recondução corre e a responsabilidade é pessoal",
+   "txt": "O excesso deve ser eliminado em dois quadrimestres, um terço já no primeiro (art. 23 da LRF); vencido o prazo, suspendem-se as transferências voluntárias e o crédito. As sanções do art. 73 da LRF recaem sobre a gestora, não sobre o Município."
+  }
+ ],
+ "rodape": "Fonte: Resultado de Fiscalização, Proc. nº 4025/2026 – TCE/MA, DOE nº 3061/2026."
+}

@@ -1,0 +1,90 @@
+{
+ "timbrado": "duplo",
+ "saida": "/mnt/user-data/outputs/INFORMATIVO_LAGOA_GRANDE_DESPESA_COM_PESSOAL.docx",
+ "titulo": "GASTO COM PESSOAL ACIMA DO LIMITE",
+ "municipio": "Município de Lagoa Grande do Maranhão/MA",
+ "gestor": "Prefeito Francisco Neres Moreira Policarpo",
+ "fonte": "Alerta nº 04/2026 – Secretaria de Fiscalização/TCE-MA  •  publicado em 30/07/2026",
+ "perg1": "DO QUE SE TRATA?",
+ "trata": [
+  [
+   [
+    "A cada quatro meses, o Município informa ao Tribunal quanto gastou com pessoal — medido em "
+   ],
+   [
+    "percentual da Receita Corrente Líquida",
+    true
+   ],
+   [
+    ". A lei fixa três patamares, e Lagoa Grande ultrapassou o primeiro. Daí o "
+   ],
+   [
+    "alerta formal",
+    true
+   ],
+   [
+    " publicado em 30/07/2026."
+   ]
+  ]
+ ],
+ "perg2": "QUANTO LAGOA GRANDE ESTÁ GASTANDO E ATÉ ONDE PODE?",
+ "num": "49,88%",
+ "numL2": "1,28 ponto percentual acima do limite de alerta, que é de 48,60%",
+ "numL3": "A distância para o limite prudencial é de 1,42 ponto — a maior folga entre os municípios alertados neste grupo.",
+ "perg3": "ATÉ ONDE É PERMITIDO GASTAR?",
+ "patamares": [
+  {
+   "pct": "48,60%",
+   "nome": "LIMITE DE ALERTA",
+   "txt": "Lagoa Grande está aqui. O Tribunal avisa e passa a acompanhar.",
+   "aqui": true
+  },
+  {
+   "pct": "51,30%",
+   "nome": "LIMITE PRUDENCIAL",
+   "txt": "Proíbe aumentar a folha, criar cargo, reajustar e contratar.",
+   "aqui": false
+  },
+  {
+   "pct": "54,00%",
+   "nome": "LIMITE LEGAL",
+   "txt": "Obriga cortar o excesso em oito meses e bloqueia crédito.",
+   "aqui": false
+  }
+ ],
+ "perg4": "O QUE O PREFEITO PRECISA FAZER?",
+ "acoes": [
+  {
+   "tit": "Levantar a folha",
+   "txt": "Mapear cargos, contratos temporários e horas extras."
+  },
+  {
+   "tit": "Congelar o crescimento",
+   "txt": "Suspender contratações, reajustes e novos cargos."
+  },
+  {
+   "tit": "Reduzir o percentual",
+   "txt": "Rever temporários, cargos vagos e horas extras."
+  },
+  {
+   "tit": "Responder ao Tribunal",
+   "txt": "Oficiar o TCE/MA com as providências adotadas."
+  }
+ ],
+ "perg5": "O QUE ACONTECE SE NADA FOR FEITO?",
+ "consequencias": [
+  {
+   "tit": "As proibições entram em vigor com 1,42 ponto a mais",
+   "txt": "Ao atingir 51,30%, ficam vedados aumento de despesa com pessoal, criação de cargo, reajuste, hora extra e admissão de servidor (art. 22, parágrafo único, da LRF)."
+  },
+  {
+   "tit": "O Município já esteve acima do limite legal",
+   "txt": "No Parecer Prévio PL-TCE nº 21/2026, referente às contas de 2022, o Tribunal registrou despesa com pessoal em 59,98% da Receita Corrente Líquida. Houve redução, mas o Município voltou à zona de alerta."
+  },
+  {
+   "tit": "A responsabilidade é pessoal do Prefeito",
+   "txt": "As sanções do art. 73 da LRF e da Lei nº 10.028/2000 recaem sobre o gestor, e não sobre o Município."
+  }
+ ],
+ "rodape": "Fonte: Alerta nº 04/2026 – TCE/MA, DOE nº 3061/2026. Próxima medição: RGF do 2º quadrimestre."
+}

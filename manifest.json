@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Diários dos escritórios",
+  "short_name": "Diários",
+  "version": "1.0.0",
+  "description": "TCE/MA, DOU, DOE MA e DOM SLZ: jogue o PDF, o diário é reconhecido sozinho e sai o relatório/e-mail no padrão de cada escritório.",
+  "icons": { "16": "assets/icons/icon16.png", "32": "assets/icons/icon32.png", "48": "assets/icons/icon48.png", "128": "assets/icons/icon128.png" },
+  "action": { "default_title": "Abrir os Diários (ou analisar o PDF desta aba)", "default_icon": { "16": "assets/icons/icon16.png", "32": "assets/icons/icon32.png" } },
+  "background": { "service_worker": "background.js", "type": "module" },
+  "permissions": ["storage", "contextMenus", "activeTab"],
+  "host_permissions": ["https://api.anthropic.com/*"],
+  "optional_host_permissions": ["https://*/*", "http://*/*"],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
+  "minimum_chrome_version": "116"
+}

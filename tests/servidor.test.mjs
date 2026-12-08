@@ -1,0 +1,74 @@
+/* Servidor do Termux: serve a tela, grava configuração e arquivos, e recusa
+ * outros sites (Host/Origin), caminhos fora das pastas e arquivos fora da lista. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+
+const RAIZ = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'diarios-srv-'));
+const down = path.join(tmp, 'down');
+fs.mkdirSync(down);
+fs.copyFileSync(path.join(RAIZ, 'tests/fixtures/pdf/edicao-b.pdf'), path.join(down, 'dou-hoje.pdf'));
+const PORTA = 18000 + Math.floor(Math.random() * 2000);
+const base = `http://127.0.0.1:${PORTA}`;
+let srv;
+
+test.before(async () => {
+  srv = spawn(process.execPath, [path.join(RAIZ, 'termux/servidor.mjs'), '--porta', String(PORTA)], {
+    env: { ...process.env, DIARIOS_DOWNLOADS: down, DIARIOS_CONFIG_DIR: path.join(tmp, 'cfg') }, stdio: 'pipe',
+  });
+  for (let i = 0; i < 50; i++) {
+    try { if ((await fetch(`${base}/api/info`)).ok) return; } catch { /* subindo */ }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error('servidor não subiu');
+});
+test.after(() => { srv?.kill(); fs.rmSync(tmp, { recursive: true, force: true }); });
+
+test('serve a tela e se identifica', async () => {
+  const info = await (await fetch(`${base}/api/info`)).json();
+  assert.equal(info.servidor, 'diarios');
+  assert.equal(info.downloads, fs.realpathSync(down));
+  const html = await fetch(`${base}/app.html`);
+  assert.equal(html.status, 200);
+  assert.match(html.headers.get('content-security-policy'), /default-src 'self'/);
+  assert.equal((await fetch(`${base}/js/ui/app.js`)).status, 200);
+  assert.equal((await fetch(`${base}/termux/nucleo.mjs`)).status, 404, 'fora da lista de pastas da tela');
+  assert.equal((await fetch(`${base}/.git/config`)).status, 404);
+});
+
+test('configuração vai para ~/.diarios/config.json', async () => {
+  const put = await fetch(`${base}/api/config/cfg.dou`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ valor: { buscas: [{ termo: 'X' }] } }) });
+  assert.equal(put.status, 200);
+  const j = await (await fetch(`${base}/api/config/cfg.dou`)).json();
+  assert.deepEqual(j.valor, { buscas: [{ termo: 'X' }] });
+  assert.ok(JSON.parse(fs.readFileSync(path.join(tmp, 'cfg', 'config.json'), 'utf8'))['cfg.dou']);
+  assert.equal((await fetch(`${base}/api/config/qualquer`)).status, 400);
+});
+
+test('lista e lê os PDFs recentes da pasta Download; grava saída sem sobrescrever', async () => {
+  const { arquivos } = await (await fetch(`${base}/api/recentes`)).json();
+  assert.equal(arquivos[0].nome, 'dou-hoje.pdf');
+  const pdf = await fetch(`${base}/api/arquivo?caminho=${encodeURIComponent(arquivos[0].caminho)}`);
+  assert.equal(pdf.status, 200);
+  assert.equal((await fetch(`${base}/api/arquivo?caminho=${encodeURIComponent('/etc/passwd')}`)).status, 403);
+  const s1 = await (await fetch(`${base}/api/salvar?nome=${encodeURIComponent('../../x.eml')}`, { method: 'POST', body: 'a' })).json();
+  const s2 = await (await fetch(`${base}/api/salvar?nome=x.eml`, { method: 'POST', body: 'b' })).json();
+  assert.equal(path.dirname(s1.caminho), path.join(down, 'Diarios'), 'nome com ../ fica na pasta de saída');
+  assert.notEqual(s1.caminho, s2.caminho, 'não sobrescreve');
+});
+
+test('recusa outros sites (DNS rebinding e CSRF)', async () => {
+  const r1 = await new Promise((ok) => {
+    http.get({ host: '127.0.0.1', port: PORTA, path: '/api/info', headers: { Host: `evil.example:${PORTA}` } }, (res) => { res.resume(); ok(res.statusCode); });
+  });
+  assert.equal(r1, 421);
+  const r2 = await fetch(`${base}/api/salvar?nome=a.txt`, { method: 'POST', body: 'x', headers: { Origin: 'https://evil.example' } });
+  assert.equal(r2.status, 403);
+  const r3 = await fetch(`${base}/api/abrir`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ caminho: '/etc/passwd' }) });
+  assert.equal(r3.status, 403);
+});

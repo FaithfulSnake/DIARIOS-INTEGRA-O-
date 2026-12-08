@@ -1,0 +1,90 @@
+{
+ "timbrado": "duplo",
+ "saida": "/mnt/user-data/outputs/INFORMATIVO_PEDREIRAS_DESPESA_COM_PESSOAL.docx",
+ "titulo": "GASTO COM PESSOAL ACIMA DO LIMITE",
+ "municipio": "Município de Pedreiras/MA",
+ "gestor": "Prefeita Vanessa dos Prazeres Santos",
+ "fonte": "Alerta nº 04/2026 – Secretaria de Fiscalização/TCE-MA  •  publicado em 30/07/2026",
+ "perg1": "DO QUE SE TRATA?",
+ "trata": [
+  [
+   [
+    "A cada quatro meses, o Município informa ao Tribunal quanto gastou com pessoal — medido em "
+   ],
+   [
+    "percentual da Receita Corrente Líquida",
+    true
+   ],
+   [
+    ". A lei fixa três patamares, e Pedreiras ultrapassou o primeiro. Daí o "
+   ],
+   [
+    "alerta formal",
+    true
+   ],
+   [
+    " publicado em 30/07/2026."
+   ]
+  ]
+ ],
+ "perg2": "QUANTO PEDREIRAS ESTÁ GASTANDO E ATÉ ONDE PODE?",
+ "num": "51,19%",
+ "numL2": "2,59 pontos percentuais acima do limite de alerta, que é de 48,60%",
+ "numL3": "A distância para o limite prudencial é de 0,11 ponto — o que separa um aviso de proibições legais.",
+ "perg3": "ATÉ ONDE É PERMITIDO GASTAR?",
+ "patamares": [
+  {
+   "pct": "48,60%",
+   "nome": "LIMITE DE ALERTA",
+   "txt": "Pedreiras está aqui. O Tribunal avisa e passa a acompanhar.",
+   "aqui": true
+  },
+  {
+   "pct": "51,30%",
+   "nome": "LIMITE PRUDENCIAL",
+   "txt": "Proíbe aumentar a folha, criar cargo, reajustar e contratar.",
+   "aqui": false
+  },
+  {
+   "pct": "54,00%",
+   "nome": "LIMITE LEGAL",
+   "txt": "Obriga cortar o excesso em oito meses e bloqueia crédito.",
+   "aqui": false
+  }
+ ],
+ "perg4": "O QUE A PREFEITA PRECISA FAZER?",
+ "acoes": [
+  {
+   "tit": "Levantar a folha",
+   "txt": "Mapear cargos, contratos temporários e horas extras."
+  },
+  {
+   "tit": "Congelar o crescimento",
+   "txt": "Suspender contratações, reajustes e novos cargos."
+  },
+  {
+   "tit": "Reduzir o percentual",
+   "txt": "Rever temporários, cargos vagos e horas extras."
+  },
+  {
+   "tit": "Responder ao Tribunal",
+   "txt": "Oficiar o TCE/MA com as providências adotadas."
+  }
+ ],
+ "perg5": "O QUE ACONTECE SE NADA FOR FEITO?",
+ "consequencias": [
+  {
+   "tit": "As proibições entram em vigor com 0,11 ponto a mais",
+   "txt": "Ao atingir 51,30%, ficam vedados aumento de despesa com pessoal, criação de cargo, reajuste, hora extra e admissão de servidor (art. 22, parágrafo único, da LRF)."
+  },
+  {
+   "tit": "A repetição agrava a situação",
+   "txt": "Nos Processos nº 3737/2024 e 1834/2025, o Tribunal já registrou gasto com pessoal acima do limite de alerta em 2024. A reincidência afasta a tese de fato isolado."
+  },
+  {
+   "tit": "A responsabilidade é pessoal da Prefeita",
+   "txt": "As sanções do art. 73 da LRF e da Lei nº 10.028/2000 recaem sobre a gestora, e não sobre o Município."
+  }
+ ],
+ "rodape": "Fonte: Alerta nº 04/2026 – TCE/MA, DOE nº 3061/2026. Próxima medição: RGF do 2º quadrimestre."
+}
