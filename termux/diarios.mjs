@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 /* =============================================================================
- * diarios — versão Termux (linha de comando + menu)
+ * grifo — versão Termux (linha de comando + menu)
  *
- *   diarios                      menu
- *   diarios tela                 abre a tela completa no navegador do celular
- *   diarios recente [N]          analisa os N PDFs mais recentes da pasta Download (padrão 4)
- *   diarios analisar <arq…>      analisa os arquivos (reconhece cada diário sozinho)
+ *   grifo                      menu
+ *   grifo tela                 abre a tela completa no navegador do celular
+ *   grifo recente [N]          analisa os N PDFs mais recentes da pasta Download (padrão 4)
+ *   grifo analisar <arq…>      analisa os arquivos (reconhece cada diário sozinho)
  *       --tipo tcema|dou|doema|domslz   força o diário
  *       --data DD.MM.AAAA               data da edição (se o PDF não trouxer)
  *       --atraso DD.MM.AAAA             publicado em atraso; data em que foi disponibilizado
  *       --sem-arquivos                  não grava .eml / PDF / .docx
- *   diarios naopublicado <dou|doema|domslz|todos> [--data DD.MM.AAAA]
- *   diarios onde                 mostra as pastas usadas
+ *   grifo naopublicado <dou|doema|domslz|todos> [--data DD.MM.AAAA]
+ *   grifo onde                 mostra as pastas usadas
  *
  * Mostra só o que importa: alertas, ASSUNTO, CORPO e onde ficaram os arquivos.
  * ========================================================================== */
@@ -94,7 +94,7 @@ function mostrar(a, saidas, { corpoInteiro = false } = {}) {
     console.log(`\n${negrito('ARQUIVOS')}`);
     for (const s of saidas) console.log(`  ${verde('✔')} ${s.rotulo}: ${s.caminho}`);
   }
-  if (a.tipo === 'tcema') console.log(amarelo('\n  O relatório do TCE/MA precisa de redação (Natureza/Responsável/Situação): revise na tela ("diarios tela").'));
+  if (a.tipo === 'tcema') console.log(amarelo('\n  O relatório do TCE/MA precisa de redação (Natureza/Responsável/Situação): revise na tela ("grifo tela").'));
 }
 
 async function analisarECortar(caminhos, op) {
@@ -129,7 +129,7 @@ async function menu() {
   const pergunta = async (q) => (await rl.question(q)).trim();
   try {
     for (;;) {
-      console.log(`\n${azul('Diários dos escritórios')} ${cinza('— TCE/MA · DOU · DOE MA · DOM SLZ')}\n`);
+      console.log(`\n${azul('Grifo')} ${cinza('— TCE/MA · DOU · DOE MA · DOM SLZ')}\n`);
       console.log(`  ${negrito('1')}  Abrir a tela completa (recomendado)`);
       console.log(`  ${negrito('2')}  Analisar os PDFs mais recentes da pasta Download`);
       console.log(`  ${negrito('3')}  Escolher arquivos da pasta Download`);
@@ -228,7 +228,7 @@ async function principal() {
     return undefined;
   }
   if (cmd === 'analisar') {
-    if (!op._.length) throw new Error('Diga qual arquivo: diarios analisar arquivo.pdf');
+    if (!op._.length) throw new Error('Diga qual arquivo: grifo analisar arquivo.pdf');
     for (const f of op._) if (!fs.existsSync(f)) throw new Error(`Arquivo não encontrado: ${f}`);
     await analisarECortar(op._.map((f) => path.resolve(f)), op);
     return undefined;
@@ -237,13 +237,13 @@ async function principal() {
     const alvo = op._[0] || 'todos';
     const tipos = alvo === 'todos' ? ['dou', 'doema', 'domslz'] : [alvo];
     for (const t of tipos) {
-      if (!['dou', 'doema', 'domslz'].includes(t)) throw new Error('Use: diarios naopublicado dou|doema|domslz|todos');
+      if (!['dou', 'doema', 'domslz'].includes(t)) throw new Error('Use: grifo naopublicado dou|doema|domslz|todos');
       const a = await analisarArquivos([], { tipo: t, situacao: 'naoPublicado', data: op.data });
       mostrar(a, op.semArquivos ? [] : await gravarSaidas(a, []));
     }
     return undefined;
   }
-  throw new Error(`Comando desconhecido: ${cmd}. Veja "diarios ajuda".`);
+  throw new Error(`Comando desconhecido: ${cmd}. Veja "grifo ajuda".`);
 }
 
 principal().catch((e) => { console.error(vermelho(`✖ ${e.message}`)); process.exit(1); });

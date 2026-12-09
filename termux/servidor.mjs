@@ -205,7 +205,7 @@ async function api(req, res, url) {
     let u;
     try { u = new URL(url.searchParams.get('url') || ''); } catch { return json(res, 400, { erro: 'Link inválido.' }); }
     if (!/^https?:$/.test(u.protocol)) return json(res, 400, { erro: 'Use um link http(s).' });
-    const r = await fetch(u.href, { redirect: 'follow', headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android) DiariosDosEscritorios/1.0' } });
+    const r = await fetch(u.href, { redirect: 'follow', headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android) Grifo/2.0' } });
     if (!r.ok) return json(res, 502, { erro: `O site respondeu ${r.status}.` });
     const dados = Buffer.from(await r.arrayBuffer());
     if (dados.length > MAX_UPLOAD) return json(res, 413, { erro: 'Arquivo grande demais.' });
@@ -269,6 +269,6 @@ servidor.on('error', (e) => {
 servidor.listen(PORTA, HOST, async () => {
   limparGerados();
   const endereco = `http://${HOST}:${PORTA}/app.html`;
-  console.log(`\n  Diários dos escritórios — tela no ar\n  ${endereco}\n\n  O que a tela gera é baixado pelo navegador (pasta Download do celular).\n  Para encerrar: Ctrl+C (ou feche a sessão do Termux)\n`);
+  console.log(`\n  Grifo — tela no ar\n  ${endereco}\n\n  O que a tela gera é baixado pelo navegador (pasta Download do celular).\n  Para encerrar: Ctrl+C (ou feche a sessão do Termux)\n`);
   if (ABRIR && !(await abrirComApp(endereco, { url: true }))) console.log('  Abra o endereço acima no navegador do celular.');
 });

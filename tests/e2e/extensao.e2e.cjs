@@ -52,6 +52,40 @@ const path = require('path');
   await p.waitForSelector('.card-email input.assunto', { timeout: 15000 });
   console.log('movido para:', await p.evaluate(() => location.hash), await p.$eval('.card-email input.assunto', (e) => e.value));
   await p.screenshot({ path: path.join(saida, 'ext-dou.png') });
+
+  // pasta ligada (como a pasta Download do Termux): usa uma pasta do próprio navegador no lugar do seletor
+  await p.goto(`chrome-extension://${id}/app.html#inicio`);
+  await p.waitForSelector('.zona-grande');
+  const temBotao = await p.isVisible('button:has-text("Ligar a pasta Download")');
+  console.log('botão "Ligar a pasta Download":', temBotao);
+  if (!temBotao) throw new Error('extensão sem o botão de ligar a pasta');
+  const fs = require('fs');
+  const arquivos = ['edicao-a.pdf', 'edicao-b.pdf', 'edicao-c.pdf', 'edicao-d.pdf'].map((n) => ({ n, b64: fs.readFileSync(dir + n).toString('base64') }));
+  await p.evaluate(async (arqs) => {
+    const raiz = await navigator.storage.getDirectory();
+    const pasta = await raiz.getDirectoryHandle('Download', { create: true });
+    for (const a of arqs) {
+      const fh = await pasta.getFileHandle(a.n, { create: true });
+      const w = await fh.createWritable();
+      await w.write(Uint8Array.from(atob(a.b64), (c) => c.charCodeAt(0)));
+      await w.close();
+    }
+    const nota = await pasta.getFileHandle('nota.docx', { create: true });
+    const w = await nota.createWritable(); await w.write('x'); await w.close();
+    await window.__diarios.usarPasta(pasta);
+  }, arquivos);
+  await p.reload();
+  await p.waitForSelector('.lista-recentes .recente', { timeout: 15000 });
+  const listados = await p.$$eval('.lista-recentes .recente span', (els) => els.map((e) => e.textContent));
+  console.log('recentes da pasta ligada:', listados, await p.textContent('.recentes summary'));
+  if (listados.length !== 4) throw new Error('a lista da pasta devia ter os 4 PDFs (e não o .docx)');
+  for (let i = 1; i <= 4; i++) await p.click(`.lista-recentes .recente:nth-child(${i}) input`);
+  await p.click('text=Analisar os marcados');
+  await p.waitForFunction(() => document.querySelectorAll('.fila-item.st-ok').length === 4, null, { timeout: 30000 });
+  console.log('analisados pela pasta ligada:', await p.$$eval('.painel-assunto', (els) => els.length));
+  await p.click('nav button[data-aba=dou]');
+  await p.waitForSelector('.tela-diario .lista-recentes .btn-recente', { state: 'attached' });
+  console.log('aba também lista a pasta:', await p.$$eval('.tela-diario .lista-recentes .btn-recente', (els) => els.length));
   console.log('ERROS:', erros);
   await ctx.close();
 })().catch((e) => { console.error('FALHOU:', e.message); process.exit(1); });

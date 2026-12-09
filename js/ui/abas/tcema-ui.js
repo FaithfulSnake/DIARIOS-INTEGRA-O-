@@ -64,6 +64,7 @@ function editorEntrada(e, i, ctx, redesenhar) {
       botao('↑', () => mover(-1), { classe: 'btn-peq btn-link', titulo: 'Subir' }),
       botao('↓', () => mover(1), { classe: 'btn-peq btn-link', titulo: 'Descer' })),
     e.portas?.length ? h('div', { class: 'portas' }, 'Entrou por: ', e.portas.join(', '), e.anotacoes?.length ? ` · ${e.anotacoes.join('; ')}` : '', ` · p. ${e.p ?? '—'}`) : null,
+    !e.incluir && e.motivoFora ? h('div', { class: 'motivo-fora' }, 'Fora do relatório: ', e.motivoFora) : null,
     e.obsInterna ? h('div', { class: 'aviso' }, e.obsInterna) : null,
     h('div', { class: 'linha-marcador' }, marcador,
       botao('Município', () => { e.marcador = MARC_MUNICIPIO; marcador.value = e.marcador; }, { classe: 'btn-peq btn-sec' }),
@@ -79,6 +80,7 @@ function editorEntrada(e, i, ctx, redesenhar) {
     e.textoBloco ? h('details', { class: 'bloco-texto' }, h('summary', {}, 'Texto publicado no diário'), h('pre', {}, e.textoBloco),
       botao('Usar como Situação', () => { e.situacao = e.situacaoOriginal || e.textoBloco; situacao.value = e.situacao; situacao.dispatchEvent(new Event('input')); }, { classe: 'btn-peq btn-sec' })) : null,
     h('div', { class: 'linha-botoes compacta' },
+      e.inicio != null && ctx.verNoDiario ? botao('Ver no diário', () => ctx.verNoDiario(`t-${e.id}`), { classe: 'btn-sec btn-peq', icone: '◧', titulo: 'Abre a página do diário com a publicação grifada' }) : null,
       iaPronta(global) && e.textoBloco ? botao('Redigir com IA', redigir, { classe: 'btn-sec btn-peq', icone: '✦' }) : null,
       botao('Remover', () => { if (confirmar('Remover esta entrada?')) { ents.splice(i, 1); redesenhar(); } }, { classe: 'btn-peq btn-perigo' })),
     statusIa);
@@ -135,6 +137,7 @@ function cardRelatorio(ctx) {
     listaJur,
     botao('Adicionar jurisprudência', () => { st.jurisprudencias.push({ processo: '', tese: '', decisorio: '' }); redesenharJuris(); }, { classe: 'btn-sec btn-peq', icone: '+' }),
     h('div', { class: 'linha-botoes' }, botao('Gerar Relatório Diário (.docx)', gerar, { classe: 'btn-pri btn-grande', icone: '⬇' })),
+    caixa(st.anexarGrifados !== false, (v) => { st.anexarGrifados = v; ctx.refazerEmail?.(); }, 'Anexar ao .eml um PDF grifado de cada publicação marcada (como o escritório envia)'),
     resultadoGerar);
 }
 
@@ -165,6 +168,18 @@ function cardConferir(ctx) {
     listaOcorrencias('Suas buscas', pers, { aberto: pers.some((x) => x.alerta === 'alto'), alto: pers.some((x) => x.alerta === 'alto') }));
 }
 
+/* --------------------------------------------- publicações separadas */
+
+function cardPublicacoes(ctx) {
+  const r = ctx.st.resultado;
+  if (!r.publicacoes?.length) return null;
+  const secoes = (r.secoes || []).filter((x) => x.total);
+  return card(`Edição separada em ${r.publicacoes.length} publicações`, { classe: 'card-fino' },
+    h('p', { class: 'ajuda' }, 'O diário foi cortado publicação por publicação (processo, acórdão, edital, portaria…), seção por seção. Na conferência dá para ver cada corte desenhado na página.'),
+    h('div', { class: 'selos' }, secoes.map((x) => h('span', { class: 'selo selo-neutro' }, `${x.orgao ? `${x.orgao} · ` : ''}${x.tipo}: ${x.total}`))),
+    ctx.verNoDiario ? h('div', { class: 'linha-botoes compacta' }, botao('Ver a separação no diário', () => ctx.verNoDiario(`t-pub-${r.publicacoes[0].k}`), { classe: 'btn-sec btn-peq', icone: '◧' })) : null);
+}
+
 /* --------------------------------------------------- informativo pauta */
 
 function cardPauta(ctx) {
@@ -190,7 +205,8 @@ function cardPauta(ctx) {
     .concat(d.processos.length ? [] : [h('p', { class: 'vazio' }, 'Nenhum processo da carteira na pauta — então não existe informativo. Não precisa avisar que não saiu.')]));
   redesenhar();
   return card(`Informativo de Pauta — ${pt.numero || 'N'}ª Sessão ${pt.tipo || ''} ${pt.orgao ? 'do ' + pt.orgao : ''}`, { classe: 'card-pauta' },
-    h('p', { class: 'ajuda' }, `A edição publicou pauta (p. ${pt.p}) com ${pt.totalProcessos} processo(s); ${pt.nossos.length} da carteira.`),
+    h('p', { class: 'ajuda' }, `A edição publicou pauta (p. ${pt.p}) com ${pt.totalProcessos} processo(s); ${pt.nossos.length} da carteira.`,
+      ctx.verNoDiario ? botao('Ver no diário', () => ctx.verNoDiario(`t-pauta-${st.resultado.pautas.indexOf(pt)}`), { classe: 'btn-link btn-peq', icone: '◧' }) : null),
     h('div', { class: 'grade-3' }, campo('Nº da sessão', input(d.numero, (v) => { d.numero = v; })), campo('Tipo', input(d.tipo, (v) => { d.tipo = v; })), campo('Órgão', input(d.orgao, (v) => { d.orgao = v; }))),
     h('div', { class: 'grade-2' }, campo('Data da sessão', input(d.data, (v) => { d.data = v; }, { placeholder: 'DD/MM/AAAA' })), caixa(d.comObjeto, (v) => { d.comObjeto = v; }, 'Incluir o campo Objeto')),
     lista,
@@ -248,12 +264,13 @@ export function renderTcema(ctx) {
     card('Resultado', { passo: '2' },
       resumoSelos([[`Entradas: ${r.entradas.filter((e) => !e.naPauta).length}`, r.entradas.length ? 'info' : 'neutro'],
         r.pauta ? [`Pauta: ${r.pauta.nossos.length} da carteira`, r.pauta.nossos.length ? 'alto' : 'neutro'] : ['Sem pauta nesta edição', 'neutro'],
-        [`Blocos de processo: ${r.blocos}`, 'neutro'], r.edicao ? [`Edição nº ${r.edicao}`, 'neutro'] : null,
+        [`Publicações: ${r.publicacoes?.length ?? 0}`, 'neutro'], r.edicao ? [`Edição nº ${r.edicao}`, 'neutro'] : null,
         r.resumo.armadilhas ? [`Armadilhas: ${r.resumo.armadilhas}`, 'aviso'] : null]),
       blocoAvisos(r.avisos),
-      r.blocos === 0 ? h('div', { class: 'aviso' }, '⚠ Nenhum cabeçalho "Processo nº 0000/0000" reconhecido. Se o PDF é imagem (digitalizado), ele não tem texto: rode OCR antes.') : null),
+      !(r.publicacoes || []).some((x) => x.processo) ? h('div', { class: 'aviso' }, '⚠ Nenhum cabeçalho "Processo nº 0000/0000" reconhecido. Se o PDF é imagem (digitalizado), ele não tem texto: rode OCR antes.') : null),
     cardRelatorio(ctx),
     cardConferir(ctx),
+    cardPublicacoes(ctx),
     cardPauta(ctx),
     cardInformativoIndividual(ctx));
 }

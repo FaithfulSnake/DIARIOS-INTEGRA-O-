@@ -326,7 +326,7 @@ export function analisarTcema(doc, cfg, opt = {}) {
     const termos = [...new Set(ocs.map((o) => o.termo).filter(Boolean))];
     r.entradas.push({
       id: `e${chave.replace(':', '_')}`, bloco: kPub, itemAta: itemAta ? kItem : null, p: itemAta ? doc.linhas[itemAta.i].p : pub.p, pFim: pub.pFim,
-      inicio: itemAta ? itemAta.i : pub.inicio, fim: pub.fim,
+      inicio: itemAta ? itemAta.i : pub.inicio, fim: pub.fim, iDecisorio: itemAta ? null : pub.iDecisorio,
       orgao: pub.orgao, tipoPublicacao: pub.tipo, titulo,
       processo, natureza, responsavel, relator: semDocumento(pub.campos.relator || pub.relatorGrupo || ''), exercicio,
       decisorio, ementa: pub.ementa, situacao: resumirDispositivo(situacaoOriginal), exGestor: temEx, obs: '', situacaoOriginal, textoBloco: itemAta ? situacaoOriginal : pub.texto,
@@ -363,7 +363,7 @@ function armadilhaCobre(armN, termo) {
 
 function resumoPublicacao(p) {
   return {
-    k: p.k, orgao: p.orgao, tipo: p.tipo, inicio: p.inicio, fim: p.fim, p: p.p, pFim: p.pFim,
+    k: p.k, orgao: p.orgao, tipo: p.tipo, inicio: p.inicio, fim: p.fim, p: p.p, pFim: p.pFim, iDecisorio: p.iDecisorio,
     processo: p.processo || p.processoCitado || '', numeroAto: p.numeroAto, titulo: p.titulo,
     entidade: p.campos.entidade || '', responsavel: semDocumento(p.campos.responsavel || ''), natureza: p.campos.natureza || '',
     item: p.item, pauta: p.pauta ?? null, itensAta: p.itensAta ? p.itensAta.length : 0,
@@ -378,12 +378,13 @@ function montarPauta(doc, pt, pubs, grupos, r) {
       processo: b.processo, item: b.item, natureza: [b.campos.natureza, b.campos.especie].filter(Boolean).join(' — '), exercicio: b.campos.exercicio || '',
       responsavel: e ? e.responsavel : semDocumento(b.campos.responsavel || ''), relator: semDocumento(b.campos.relator || b.relatorGrupo || ''),
       objeto: b.campos.objeto || colapsar([b.campos.entidade, b.campos.observacao].filter((x) => x && x !== '-').join(' — ')).slice(0, 400) || colapsar(b.raw.slice(1, 6).join(' ')).slice(0, 400),
-      titulo: e ? e.titulo : '', marcador: e ? e.marcador : '', p: b.p, advogados: b.advogados,
+      titulo: e ? e.titulo : '', marcador: e ? e.marcador : '', p: b.p, advogados: b.advogados, inicio: b.inicio, fim: b.fim, k: b.k,
     };
   });
   for (const e of r.entradas) if (itens.some((b) => b.k === e.bloco)) { e.naPauta = true; e.incluir = false; e.motivoFora = 'Item de pauta — vai no Informativo de Pauta.'; }
   const dataSessao = lerDataExtenso(pt.cabecalho) || lerData(pt.cabecalho);
-  return { linha: pt.linha, p: pt.p, numero: pt.numero, tipo: pt.tipo, orgao: pt.orgao, data: dataSessao, totalProcessos: itens.length, nossos };
+  const fim = itens.length ? Math.max(...itens.map((b) => b.fim)) : pt.linha;
+  return { linha: pt.linha, p: pt.p, inicio: pt.linha, fim, numero: pt.numero, tipo: pt.tipo, orgao: pt.orgao, data: dataSessao, totalProcessos: itens.length, nossos, termosCarteira: [...new Set(nossos.flatMap((x) => r.entradas.find((e) => e.bloco === x.k)?.termos || []))] };
 }
 
 /** Uma linha por entrada marcada — para quem usa {ITENS} no corpo do e-mail. */

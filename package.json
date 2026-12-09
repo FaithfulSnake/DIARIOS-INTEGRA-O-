@@ -1,15 +1,19 @@
 {
-  "name": "diarios-dos-escritorios",
-  "version": "1.0.0",
+  "name": "grifo",
+  "version": "2.0.0",
   "private": true,
   "description": "TCE/MA, DOU, DOE MA e DOM SLZ: extensão do navegador + versão Termux. Joga o PDF, o diário é reconhecido e sai o relatório/e-mail no padrão do escritório.",
   "type": "module",
-  "engines": { "node": ">=18" },
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "e2e": "node tests/e2e/extensao.e2e.cjs",
     "tela": "node termux/servidor.mjs --abrir",
     "diarios": "node termux/diarios.mjs"
   },
-  "bin": { "diarios": "termux/diarios.mjs" }
+  "bin": {
+    "diarios": "termux/diarios.mjs"
+  }
 }

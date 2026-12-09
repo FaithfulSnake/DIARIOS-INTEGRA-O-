@@ -136,6 +136,7 @@ function agruparLinhas(itens) {
     let prev = null;
     for (const it of l.itens) {
       if (prev && it.x0 - prev.x1 > 0.12 * it.h && !s.endsWith(' ') && !it.s.startsWith(' ')) s += ' ';
+      it.ini = s.length; // posição do item no texto da linha (para grifar)
       s += it.s;
       prev = it;
     }
@@ -145,13 +146,16 @@ function agruparLinhas(itens) {
   return linhas;
 }
 
-export function textoColunas(items, largura, altura) {
+/**
+ * Linhas da página na ordem de leitura (coluna por coluna), com a posição de
+ * cada pedaço de texto — o mesmo texto que textoColunas devolve, linha a linha.
+ * @returns {{linhas: object[], colunas: boolean}}
+ */
+export function linhasColunas(items, largura, altura) {
   const itens = itensDe(items).filter((it) => it.s.trim() !== '' || it.s === ' ');
-  if (!itens.length) return '';
+  if (!itens.length) return { linhas: [], colunas: false };
   const seps = detectarSeparadores(itens, largura);
-  if (!seps.length) {
-    return agruparLinhas(itens).map((l) => l.texto).join('\n').trim();
-  }
+  if (!seps.length) return { linhas: agruparLinhas(itens), colunas: false };
   const colunaDe = (it) => {
     const cx = (it.x0 + it.x1) / 2;
     // item que atravessa um separador é de largura total (título, cabeçalho de página)
@@ -176,11 +180,69 @@ export function textoColunas(items, largura, altura) {
   for (let k = 0; k < limites.length; k++) {
     const base = limites[k];
     for (const col of colunas) {
-      for (const l of col) if (l.y < topo && l.y > base + 0.5 * l.h) saida.push(l.texto);
+      for (const l of col) if (l.y < topo && l.y > base + 0.5 * l.h) saida.push(l);
       // linhas exatamente na altura do título largo ficam para a próxima faixa
     }
-    if (k < largos.length) saida.push(largos[k].texto);
+    if (k < largos.length) saida.push(largos[k]);
     topo = base + 0.5 * (largos[k]?.h ?? 0);
   }
-  return saida.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return { linhas: saida, colunas: true };
+}
+
+export function textoColunas(items, largura, altura) {
+  const { linhas, colunas } = linhasColunas(items, largura, altura);
+  const t = linhas.map((l) => l.texto).join('\n');
+  return colunas ? t.replace(/\n{3,}/g, '\n\n').trim() : t.trim();
+}
+
+/* ----------------------------------------------------- caixas para grifar */
+
+/** Caixa (em coordenadas do PDF) de cada linha da página, com os pedaços de texto. */
+export function caixasDeLinhas(items, largura, altura) {
+  return linhasColunas(items, largura, altura).linhas.filter((l) => l.texto.trim()).map((l) => {
+    let yBot = Infinity, yTop = -Infinity, x0 = Infinity, x1 = -Infinity;
+    for (const it of l.itens) {
+      yBot = Math.min(yBot, it.y - 0.24 * it.h);
+      yTop = Math.max(yTop, it.y + 0.86 * it.h);
+      x0 = Math.min(x0, it.x0);
+      x1 = Math.max(x1, it.x1);
+    }
+    return { texto: l.texto, x0, x1, yBot, yTop, itens: l.itens.map((it) => ({ ini: it.ini, n: it.s.length, s: it.s, x0: it.x0, x1: it.x1 })) };
+  });
+}
+
+/** Abre o PDF para desenhar as páginas (tela de conferência). */
+export async function abrirPdf(data) {
+  return pdfjsLib.getDocument({
+    data: data instanceof Uint8Array ? data : new Uint8Array(data),
+    isEvalSupported: false,
+    verbosity: 0,
+    useSystemFonts: true,
+  }).promise;
+}
+
+/** Caixas das linhas de uma página já aberta (pdf.js). */
+export async function caixasDaPagina(page) {
+  const vp = page.getViewport({ scale: 1 });
+  const tc = await page.getTextContent({ includeMarkedContent: false });
+  return caixasDeLinhas(tc.items, vp.width, vp.height);
+}
+
+/** Caixas das páginas de um PDF (para o PDF grifado). `paginas`: só estas (1, 2, …); as outras saem null. */
+export async function caixasPdf(data, { paginas } = {}) {
+  // cópia: o pdf.js pode "transferir" o buffer para o worker e deixá-lo vazio
+  const fonte = data instanceof Uint8Array ? data : new Uint8Array(data);
+  const bytes = new Uint8Array(fonte.length);
+  bytes.set(fonte);
+  const tarefa = pdfjsLib.getDocument({ data: bytes, isEvalSupported: false, verbosity: 0, disableFontFace: true, useSystemFonts: false });
+  const pdf = await tarefa.promise;
+  const out = [];
+  for (let n = 1; n <= pdf.numPages; n++) {
+    if (paginas && !paginas.includes(n)) { out.push(null); continue; }
+    const page = await pdf.getPage(n);
+    out.push(await caixasDaPagina(page));
+    page.cleanup();
+  }
+  await pdf.destroy();
+  return out;
 }

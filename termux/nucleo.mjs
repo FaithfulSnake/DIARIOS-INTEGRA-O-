@@ -24,6 +24,8 @@ import { analisarDou, descreverMencoes } from '../js/diarios/dou.js';
 import { analisarDoema } from '../js/diarios/doema.js';
 import { analisarDomslz } from '../js/diarios/domslz.js';
 import { gerarRelatorioDiario, ARQUIVOS_IMAGENS } from '../js/core/docx-tcema.js';
+import { montarProvas, nomeGrifado } from '../js/core/grifos.js';
+import { gerarPdfGrifado } from '../js/core/pdf-grifado.js';
 
 export const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DIARIOS = ['tcema', 'dou', 'doema', 'domslz'];
@@ -226,6 +228,29 @@ export async function gravarSaidas(a, caminhos, dir = pastaSaida()) {
     fs.writeFileSync(destino, bytes);
     out.push({ rotulo: 'Relatório (rascunho — revise a Situação na tela)', caminho: destino });
     anexos.push({ nome, mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', dados: bytes });
+    // PDFs GRIFADO: um por publicação do relatório, como o escritório manda junto
+    const pdfs = (Array.isArray(caminhos) ? caminhos : [caminhos]).filter((c) => /\.pdf$/i.test(c || ''));
+    if (pdfs.length && a.doc) {
+      try {
+        const arquivos = pdfs.map((c) => new Uint8Array(fs.readFileSync(c)));
+        const grupos = new Map();
+        for (const pv of montarProvas('tcema', r, a.doc).filter((x) => x.estado === 'usado' && x.tipo === 'entrada')) {
+          const n = nomeGrifado('tcema', pv, r.data);
+          if (!grupos.has(n)) grupos.set(n, []);
+          grupos.get(n).push(pv);
+        }
+        let k = 0;
+        for (const [n, provas] of grupos) {
+          const dados = await gerarPdfGrifado({ arquivos, doc: a.doc, provas });
+          fs.writeFileSync(nomeLivre(dir, n), dados);
+          anexos.push({ nome: n, mime: 'application/pdf', dados });
+          k++;
+        }
+        if (k) out.push({ rotulo: `${k} PDF(s) GRIFADO (um por publicação)`, caminho: dir });
+      } catch (e) {
+        out.push({ rotulo: `PDF grifado não saiu: ${e.message}`, caminho: '' });
+      }
+    }
   } else if (r.situacao !== 'naoPublicado') {
     const pdfs = (Array.isArray(caminhos) ? caminhos : [caminhos]).filter((c) => /\.pdf$/i.test(c || ''));
     const base = (email.anexo || `${TIPOS[tipo].rotulo}.pdf`).replace(/\.pdf$/i, '');

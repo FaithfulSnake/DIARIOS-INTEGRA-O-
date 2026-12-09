@@ -342,7 +342,7 @@ export function separarPublicacoes(doc) {
     if (ehPauta(reg.tipo)) {
       const ini = pautaCab ?? reg.titulo ?? reg.ini;
       const cab = L.slice(ini, Math.min(reg.fim, ini + 6)).map((x) => x.texto).join(' ');
-      const mN = /(\d+)\s*[ªºA°]?\s*SESS[ÃA]O\s+(ORDIN[ÁA]RIA|EXTRAORDIN[ÁA]RIA)(?:\s+(?:DO|DA)\s+([\p{L} ]+?))?(?=\s*\d{1,2}\/|\s*$|\s+SESS|\s+REALIZ|\s+A\s+REALIZAR)/iu.exec(cab);
+      const mN = /(\d+)\s*[ªºA°]?\s*SESS[ÃA]O\s+(ORDIN[ÁA]RIA|EXTRAORDIN[ÁA]RIA)(?:\s+(?:DO|DA)\s+([\p{L}\d ]+?))?(?=\s*\d{1,2}\/|\s*$|\s+SESS|\s+REALIZ|\s+A\s+REALIZAR)/iu.exec(cab);
       const orgao = /PLEN[ÁA]RIO|PLENO/i.test(cab) ? 'PLENO' : (/(1|PRIMEIRA)[ªA]?\s*C[ÂA]MARA/i.test(cab) ? '1ª CÂMARA' : (/(2|SEGUNDA)[ªA]?\s*C[ÂA]MARA/i.test(cab) ? '2ª CÂMARA' : norm(reg.orgao)));
       pauta = { linha: ini, p: L[ini].p, cabecalho: colapsar(cab), numero: mN ? mN[1] : '', tipo: mN ? norm(mN[2]).replace('ORDINARIA', 'ORDINÁRIA').replace('EXTRAORDINARIA', 'EXTRAORDINÁRIA') : 'ORDINÁRIA', orgao, itens: [] };
       pautas.push(pauta);

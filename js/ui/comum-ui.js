@@ -1,11 +1,54 @@
 /* comum-ui.js — blocos de tela usados por todas as abas */
 
 import { h, card, campo, botao, input, textarea, seletor, toast, trocar, selo } from './dom.js';
-import { P, ehTermux, salvarArquivo, abrirNoAparelho, abrirUrlNoAparelho, listarRecentes, lerRecente, baixarDoLink } from './plataforma.js';
+import {
+  P, ehTermux, salvarArquivo, abrirNoAparelho, abrirUrlNoAparelho, listarRecentes, lerRecente, baixarDoLink,
+  temPastaLocal, estadoPasta, escolherPasta, liberarPasta, usarPasta,
+} from './plataforma.js';
 import { montarEml, mailtoUrl, textoParaHtml, textoPuro, copiar, copiarHtml } from '../core/email.js';
 import { paraISO, deISO, formatar } from '../core/datas.js';
 import { SITUACOES, preencher, varsData } from '../diarios/comum.js';
 import { perguntarSobreDiario, mensagemDeErro } from '../core/ia.js';
+
+/* ----------------------------------------------------- arquivos recentes */
+
+/**
+ * Bloco "Arquivos recentes": pasta Download do Termux ou, na extensão, a pasta ligada pelo usuário.
+ * desenhar(arqs, rotuloPasta) devolve o conteúdo (lista com checkbox no Início, botões na aba).
+ */
+export function blocoRecentes(desenhar) {
+  const caixa = h('div', { class: 'recentes' });
+  const erro = (e) => { if (e?.name !== 'AbortError') toast(e?.message || String(e), 'erro'); };
+  const atualizar = async () => {
+    if (ehTermux()) {
+      const arqs = await listarRecentes();
+      if (arqs.length) trocar(caixa, desenhar(arqs, 'pasta Download'));
+      return;
+    }
+    if (!temPastaLocal()) return;
+    const est = await estadoPasta();
+    if (!est.handle) {
+      trocar(caixa, h('div', { class: 'pasta-local' },
+        botao('Ligar a pasta Download', () => escolherPasta().then(atualizar, erro), { classe: 'btn-sec btn-peq', icone: '📁' }),
+        h('small', {}, 'Lista aqui os PDFs mais recentes da pasta, como no Termux. Só leitura; nada sai do computador.')));
+      return;
+    }
+    if (est.permissao !== 'granted') {
+      trocar(caixa, h('div', { class: 'pasta-local' },
+        botao(`Mostrar os recentes de "${est.nome}"`, () => liberarPasta().then((ok) => (ok ? atualizar() : toast('O Chrome não liberou a pasta.', 'erro'))), { classe: 'btn-sec btn-peq', icone: '📁' }),
+        h('small', {}, 'O Chrome pede um toque a cada vez que o navegador abre.')));
+      return;
+    }
+    const arqs = await listarRecentes();
+    const trocarPasta = botao('trocar pasta', () => escolherPasta().then(atualizar, erro), { classe: 'btn-link btn-peq' });
+    const esquecer = botao('desligar', () => usarPasta(null).then(atualizar), { classe: 'btn-link btn-peq' });
+    trocar(caixa, arqs.length
+      ? [desenhar(arqs, `pasta ${est.nome}`), h('div', { class: 'pasta-acoes' }, trocarPasta, esquecer)]
+      : h('div', { class: 'pasta-local' }, h('small', {}, `Nenhum PDF na pasta "${est.nome}".`), trocarPasta, esquecer));
+  };
+  atualizar().catch(erro);
+  return caixa;
+}
 
 /* ------------------------------------------------------------- edição */
 
@@ -27,17 +70,11 @@ export function cardEdicao(st, info, onAnalisar) {
   zona.addEventListener('dragleave', () => zona.classList.remove('arrastando'));
   zona.addEventListener('drop', (e) => { e.preventDefault(); zona.classList.remove('arrastando'); definir(e.dataTransfer.files[0]); });
 
-  // Termux: arquivos recentes da pasta Download
-  const recentes = h('div', { class: 'recentes' });
-  if (ehTermux()) {
-    listarRecentes().then((arqs) => {
-      if (!arqs.length) return;
-      trocar(recentes, h('details', { open: !st.arquivo }, h('summary', {}, `Arquivos recentes na pasta Download (${arqs.length})`),
-        h('div', { class: 'lista-recentes' }, arqs.slice(0, 12).map((a) => botao(`${a.nome}`, async () => {
-          try { definir(await lerRecente(a.caminho)); toast('Arquivo carregado.'); } catch (e) { toast(e.message, 'erro'); }
-        }, { classe: 'btn-recente', titulo: `${a.caminho} · ${a.quando}` })))));
-    });
-  }
+  // arquivos recentes: pasta Download (Termux) ou a pasta ligada na extensão
+  const recentes = blocoRecentes((arqs, pasta) => h('details', { open: !st.arquivo }, h('summary', {}, `Arquivos recentes na ${pasta} (${arqs.length})`),
+    h('div', { class: 'lista-recentes' }, arqs.slice(0, 12).map((a) => botao(`${a.nome}`, async () => {
+      try { definir(await lerRecente(a.caminho)); toast('Arquivo carregado.'); } catch (e) { toast(e.message, 'erro'); }
+    }, { classe: 'btn-recente', titulo: `${a.caminho} · ${a.quando}` })))));
 
   const link = input(st.link || '', (v) => { st.link = v; }, { tipo: 'url', placeholder: 'https://… link direto do PDF (opcional)' });
   const baixar = botao('Baixar', async () => {

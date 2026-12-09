@@ -1,5 +1,5 @@
 /* =============================================================================
- * app.js — Diários dos escritórios
+ * app.js — Grifo (diários oficiais lidos, grifados e prontos para enviar)
  *
  * Uma tela só, usada pela extensão do navegador e pela versão Termux:
  *   Início   → jogue um ou vários PDFs; cada um é reconhecido (TCE/MA, DOU,
@@ -10,7 +10,7 @@
  * ========================================================================== */
 
 import { h, card, campo, botao, input, seletor, selo, toast, trocar, confirmar } from './dom.js';
-import { P, detectarPlataforma, ehTermux, salvarArquivo, listarRecentes, lerRecente, baixarDoLink, abrirUrlNoAparelho } from './plataforma.js';
+import { P, detectarPlataforma, ehTermux, salvarArquivo, lerRecente, baixarDoLink, abrirUrlNoAparelho, usarPasta } from './plataforma.js';
 import { carregar, salvar, mesclarConfig, estruturar } from '../core/storage.js';
 import { PADROES } from '../config/defaults.js';
 import { extrairPaginasArquivo } from '../core/pdf.js';
@@ -22,13 +22,16 @@ import { analisarTcema, montarEmailTcema, nomeArquivoRelatorio } from '../diario
 import { analisarDou, montarEmailDou } from '../diarios/dou.js';
 import { analisarDoema, montarEmailDoema } from '../diarios/doema.js';
 import { analisarDomslz, montarEmailDomslz } from '../diarios/domslz.js';
-import { cardEdicao, cardEmail, cardPerguntaIA, nomeArquivoPadrao, dataTexto, linhaSalvo } from './comum-ui.js';
+import { cardEdicao, cardEmail, cardPerguntaIA, nomeArquivoPadrao, dataTexto, linhaSalvo, blocoRecentes } from './comum-ui.js';
 import { montarConfigurador } from './config-ui.js';
 import { renderTcema } from './abas/tcema-ui.js';
 import { renderDou, renderDoema, renderDomslz } from './abas/fanjas-ui.js';
 import { renderAjustes } from './abas/ajustes-ui.js';
+import { abrirConferencia } from './conferencia.js';
+import { montarProvas, nomeGrifado } from '../core/grifos.js';
+import { gerarPdfGrifado } from '../core/pdf-grifado.js';
 
-export const VERSAO = '1.0.0';
+export const VERSAO = '2.0.0';
 const DIARIOS = ['tcema', 'dou', 'doema', 'domslz'];
 const ABAS = [
   { id: 'inicio', rotulo: 'Início' },
@@ -68,7 +71,7 @@ const salvarCfg = (aba) => salvar(`cfg.${aba}`, cfgs[aba]);
 const salvarGlobal = () => salvar('cfg.global', global);
 
 async function exportarTudo() {
-  return { app: 'diarios-dos-escritorios', versao: VERSAO, exportadoEm: new Date().toISOString(), configs: Object.fromEntries(DIARIOS.map((k) => [k, cfgs[k]])), global: { ...global, ia: { ...global.ia, chave: '' } } };
+  return { app: 'grifo', versao: VERSAO, exportadoEm: new Date().toISOString(), configs: Object.fromEntries(DIARIOS.map((k) => [k, cfgs[k]])), global: { ...global, ia: { ...global.ia, chave: '' } } };
 }
 
 async function importarTudo(j) {
@@ -190,8 +193,14 @@ function refazerEmail(aba, { forcar = false } = {}) {
 function anexosDe(aba) {
   const st = estados[aba];
   if (aba === 'tcema') {
-    if (!st.relatorioDocx) return null;
-    return async () => [{ nome: st.relatorioDocx.nome, mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', dados: new Uint8Array(await st.relatorioDocx.blob.arrayBuffer()) }];
+    const grifar = st.anexarGrifados !== false && pdfsDaEdicao(st).length > 0;
+    if (!st.relatorioDocx && !grifar) return null;
+    return async () => {
+      const anexos = [];
+      if (st.relatorioDocx) anexos.push({ nome: st.relatorioDocx.nome, mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', dados: new Uint8Array(await st.relatorioDocx.blob.arrayBuffer()) });
+      if (grifar) anexos.push(...await grifadosTcema(st));
+      return anexos;
+    };
   }
   if (st.situacao === 'naoPublicado') return null;
   const pdfs = [st.arquivo, ...(st.extras || [])].filter((f) => f && /\.pdf$/i.test(f.name || ''));
@@ -200,6 +209,53 @@ function anexosDe(aba) {
     const base = (st.email?.anexo || `${TIPOS[aba].rotulo}.pdf`).replace(/\.pdf$/i, '');
     return Promise.all(pdfs.map(async (f, i) => ({ nome: pdfs.length > 1 ? `${base} - parte ${i + 1}.pdf` : `${base}.pdf`, mime: 'application/pdf', dados: new Uint8Array(await f.arrayBuffer()) })));
   };
+}
+
+const pdfsDaEdicao = (st) => {
+  const arqs = [st.arquivo, ...(st.extras || [])].filter(Boolean);
+  return arqs.length && arqs.every((f) => /\.pdf$/i.test(f.name || '') || f.type === 'application/pdf') ? arqs : [];
+};
+
+/** Um PDF grifado por publicação do relatório (como o escritório manda), juntando as repetidas. */
+async function grifadosTcema(st) {
+  const r = st.resultado;
+  if (!r || !st.doc) return [];
+  const provas = montarProvas('tcema', r, st.doc).filter((p) => p.tipo === 'entrada' && p.estado === 'usado');
+  const porNome = new Map();
+  for (const p of provas) {
+    const nome = nomeGrifado('tcema', p, r.data);
+    if (!porNome.has(nome)) porNome.set(nome, []);
+    porNome.get(nome).push(p);
+  }
+  const out = [];
+  for (const [nome, ps] of porNome) {
+    try {
+      out.push({ nome, mime: 'application/pdf', dados: await gerarPdfGrifado({ arquivos: pdfsDaEdicao(st), doc: st.doc, provas: ps }) });
+    } catch (e) { toast(`Grifado não gerado (${nome}): ${e.message}`, 'erro', 6000); }
+  }
+  return out;
+}
+
+/** Abre a tela de conferência (grifos no próprio diário). */
+function conferir(aba, provaId) {
+  abrirConferencia({
+    estados, aba, provaId,
+    nomes: Object.fromEntries(DIARIOS.map((d) => [d, TIPOS[d].rotulo])),
+    onMudou: (a) => {
+      refazerEmail(a);
+      if (abaAtual === a && modos[a] === 'analisar') estados[a]._desenharResultado?.();
+      atualizarNav();
+    },
+  });
+}
+
+function barraConferir(aba, st) {
+  const r = st.resultado;
+  if (!r || r.situacao === 'naoPublicado' || !st.doc) return null;
+  const n = montarProvas(aba, r, st.doc).filter((p) => p.estado === 'usado' && p.tipo !== 'publicacao').length;
+  return h('div', { class: 'barra-conferir' },
+    h('div', {}, h('strong', {}, 'Prova da análise'), h('small', {}, n ? ` · ${n} item(ns) usados, cada um grifado na página de onde saiu` : ' · veja no diário o que foi encontrado e o que ficou de fora')),
+    botao('Conferir no diário', () => conferir(aba), { classe: 'btn-pri', icone: '◧' }));
 }
 
 /* ========================================================= tela de aba */
@@ -214,7 +270,8 @@ function cardEmailAba(aba) {
   }
   for (const p of cfg.fonte?.pastas || []) extra.push({ texto: p.rotulo, icone: '↗', classe: 'btn-link', acao: () => { abrirUrlNoAparelho(p.url); } });
   const aviso = st.situacao === 'naoPublicado' ? 'Anexe o print da tela com a data e a hora do acesso — e nada mais no corpo.'
-    : aba === 'tcema' && !st.relatorioDocx ? `Gere o Relatório Diário (passo 3) para ele ir anexado no .eml (${st.email.anexo}).` : null;
+    : aba === 'tcema' && !st.relatorioDocx ? `Gere o Relatório Diário (passo 3) para ele ir anexado no .eml (${st.email.anexo})${st.anexarGrifados !== false && pdfsDaEdicao(st).length ? ', junto com os PDFs grifados de cada publicação' : ''}.`
+    : aba === 'tcema' && st.anexarGrifados !== false && pdfsDaEdicao(st).length ? `O .eml sai com o relatório (${st.email.anexo}) e um PDF grifado de cada publicação marcada.` : null;
   const em = cardEmail(st, {
     titulo: aba === 'tcema' ? 'E-mail de envio do relatório' : 'E-mail pronto para disparo',
     passo: aba === 'tcema' ? '4' : '3',
@@ -294,7 +351,7 @@ async function analisarNaTela(aba) {
 function telaDiario(aba) {
   const st = estados[aba];
   const cfg = cfgs[aba];
-  const ctx = { aba, st, cfg, global, refazerEmail: () => refazerEmail(aba) };
+  const ctx = { aba, st, cfg, global, refazerEmail: () => refazerEmail(aba), verNoDiario: (id) => conferir(aba, id) };
   const info = {
     nomeArquivo: aba === 'tcema' ? null : (d) => nomeArquivoPadrao(cfg, d, ARQUIVO_PADRAO[aba]),
     siteUrl: aba === 'tcema' ? cfg.escritorio?.fonteUrl : cfg.fonte?.url,
@@ -319,7 +376,7 @@ function telaDiario(aba) {
   st._caixaEmail = emailEl;
   st._resultadoEl = resultadoEl;
   st._desenharResultado = () => {
-    trocar(resultadoEl, RENDER[aba](ctx));
+    trocar(resultadoEl, barraConferir(aba, st), RENDER[aba](ctx));
     if (aba === 'tcema') trocar(obsEl, cardObsTcema(st));
     desenharEmail(aba);
     trocar(iaEl, cardPerguntaIA(st, global, TIPOS[aba].nome));
@@ -409,6 +466,7 @@ function linhaPainel(aba) {
     em ? h('div', { class: 'painel-assunto' }, h('span', { class: 'rotulo' }, 'Assunto: '), em.assunto) : null,
     (r.avisos || []).filter((a) => /CLIENTE|ATENÇÃO|URG/i.test(a)).slice(0, 2).map((a) => h('div', { class: 'aviso aviso-alto' }, '⚠ ', a)),
     h('div', { class: 'linha-botoes compacta' }, abrir,
+      r.situacao !== 'naoPublicado' && st.doc ? botao('Conferir', () => conferir(aba), { classe: 'btn-sec btn-peq', titulo: 'Ver no diário, grifado, de onde saiu cada item' }) : null,
       em ? botao('Copiar assunto', async () => toast(await copiar(em.assunto) ? 'Assunto copiado.' : 'Não consegui copiar.'), { classe: 'btn-sec btn-peq' }) : null,
       em ? botao('Copiar corpo', async () => toast(await copiarHtml(textoParaHtml(em.corpo), textoPuro(em.corpo)) ? 'Corpo copiado.' : 'Não consegui copiar.'), { classe: 'btn-sec btn-peq' }) : null,
       em ? botao('.eml', async () => {
@@ -511,23 +569,19 @@ function telaInicio() {
     try { toast('Baixando…', 'info'); await processarArquivos([await baixarDoLink(link)]); } catch (e) { toast(e.message, 'erro', 6000); }
   }, { classe: 'btn-sec' });
 
-  const recentes = h('div', { class: 'recentes' });
-  if (ehTermux()) {
-    listarRecentes().then((arqs) => {
-      if (!arqs.length) return;
-      const marcados = new Set();
-      trocar(recentes, h('details', { open: true }, h('summary', {}, `Arquivos recentes na pasta Download (${arqs.length})`),
-        h('div', { class: 'lista-recentes' }, arqs.slice(0, 15).map((a) => {
-          const cb = h('input', { type: 'checkbox' });
-          cb.addEventListener('change', () => (cb.checked ? marcados.add(a.caminho) : marcados.delete(a.caminho)));
-          return h('label', { class: 'recente' }, cb, h('span', {}, a.nome), h('small', {}, a.quando));
-        })),
-        botao('Analisar os marcados', async () => {
-          if (!marcados.size) { toast('Marque um ou mais arquivos.', 'erro'); return; }
-          try { await processarArquivos(await Promise.all([...marcados].map(lerRecente))); } catch (e) { toast(e.message, 'erro'); }
-        }, { classe: 'btn-pri' })));
-    });
-  }
+  const recentes = blocoRecentes((arqs, pasta) => {
+    const marcados = new Set();
+    return h('details', { open: true }, h('summary', {}, `Arquivos recentes na ${pasta} (${arqs.length})`),
+      h('div', { class: 'lista-recentes' }, arqs.slice(0, 15).map((a) => {
+        const cb = h('input', { type: 'checkbox' });
+        cb.addEventListener('change', () => (cb.checked ? marcados.add(a.caminho) : marcados.delete(a.caminho)));
+        return h('label', { class: 'recente' }, cb, h('span', {}, a.nome), h('small', {}, a.quando));
+      })),
+      botao('Analisar os marcados', async () => {
+        if (!marcados.size) { toast('Marque um ou mais arquivos.', 'erro'); return; }
+        try { await processarArquivos(await Promise.all([...marcados].map(lerRecente))); } catch (e) { toast(e.message, 'erro'); }
+      }, { classe: 'btn-pri' }));
+  });
 
   filaEl = h('div', { class: 'fila' });
   painelEl = h('div', { class: 'painel' });
@@ -593,7 +647,7 @@ function montarCasca() {
   document.body.append(
     h('header', { class: 'topo' },
       h('div', { class: 'marca' }, h('img', { src: 'assets/icons/icon48.png', alt: '', width: 28, height: 28 }),
-        h('div', {}, h('strong', {}, 'Diários dos escritórios'), h('small', {}, `TCE/MA · DOU · DOE MA · DOM SLZ — ${modo}`))),
+        h('div', {}, h('strong', {}, 'Grifo'), h('small', {}, `Diários oficiais lidos e grifados · TCE/MA · DOU · DOE MA · DOM SLZ — ${modo}`))),
       navEl),
     raiz);
 }
@@ -648,4 +702,4 @@ partida().catch((e) => {
 });
 
 // para testes e depuração
-if (typeof window !== 'undefined') window.__diarios = { estados, cfgs, get global() { return global; }, processarArquivos, irPara, linhaSalvo };
+if (typeof window !== 'undefined') window.__diarios = { estados, cfgs, get global() { return global; }, processarArquivos, irPara, linhaSalvo, conferir, grifadosTcema, usarPasta };

@@ -1,11 +1,12 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # =============================================================================
-# Diários dos escritórios — instalação no Termux (Android)
+# Grifo — instalação no Termux (Android)
 #
 #   bash termux/instalar.sh
 #
-# Instala o Node.js, libera a pasta Download, cria o comando "diarios" e os
-# atalhos para a tela inicial (app Termux:Widget). Pode rodar de novo à vontade.
+# Instala o Node.js, libera a pasta Download, cria o comando "grifo" (e o antigo
+# "diarios", que continua funcionando) e os atalhos para a tela inicial
+# (app Termux:Widget). Pode rodar de novo à vontade.
 # =============================================================================
 set -e
 
@@ -25,30 +26,33 @@ if [ ! -d "$HOME/storage/downloads" ]; then
   sleep 4
 fi
 
-echo "→ Criando o comando: diarios"
+echo "→ Criando o comando: grifo  (o antigo \"diarios\" continua valendo)"
 mkdir -p "$PREFIX/bin"
-cat > "$PREFIX/bin/diarios" <<EOS
+for CMD in grifo diarios; do
+cat > "$PREFIX/bin/$CMD" <<EOS
 #!$SH
 exec node "$DIR/termux/diarios.mjs" "\$@"
 EOS
-chmod +x "$PREFIX/bin/diarios"
+chmod +x "$PREFIX/bin/$CMD"
+done
 
 echo "→ Criando atalhos para a tela inicial (Termux:Widget)…"
 mkdir -p "$HOME/.shortcuts"
-cat > "$HOME/.shortcuts/Diarios - tela" <<EOS
+rm -f "$HOME/.shortcuts/"Diarios* 2>/dev/null || true
+cat > "$HOME/.shortcuts/Grifo - tela" <<EOS
 #!$SH
 exec node "$DIR/termux/servidor.mjs" --abrir
 EOS
-cat > "$HOME/.shortcuts/Diarios - menu" <<EOS
+cat > "$HOME/.shortcuts/Grifo - menu" <<EOS
 #!$SH
 exec node "$DIR/termux/diarios.mjs"
 EOS
-cat > "$HOME/.shortcuts/Diarios - analisar os 4 mais recentes" <<EOS
+cat > "$HOME/.shortcuts/Grifo - analisar os 4 mais recentes" <<EOS
 #!$SH
 node "$DIR/termux/diarios.mjs" recente 4
 printf '\nEnter para fechar… '; read x
 EOS
-chmod +x "$HOME/.shortcuts/"Diarios*
+chmod +x "$HOME/.shortcuts/"Grifo*
 
 mkdir -p "$HOME/.diarios"
 SAIDA="$HOME/storage/downloads/Diarios"
@@ -58,9 +62,10 @@ cat <<EOS
 
 ✔ Pronto.
 
-  diarios            menu
-  diarios tela       abre a tela completa no navegador do celular
-  diarios recente    analisa os 4 PDFs mais recentes da pasta Download
+  grifo              menu
+  grifo tela         abre a tela completa no navegador do celular
+  grifo recente      analisa os 4 PDFs mais recentes da pasta Download
+  (o comando antigo "diarios" faz a mesma coisa)
 
   Arquivos gerados vão para: $SAIDA
   Atalhos na tela inicial: instale o app "Termux:Widget" e adicione o widget.

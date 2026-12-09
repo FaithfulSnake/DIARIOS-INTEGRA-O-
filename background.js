@@ -1,4 +1,4 @@
-/* background.js — abre a tela dos Diários e manda PDFs para ela */
+/* background.js — abre a tela do Grifo e manda PDFs para ela */
 
 const APP = 'app.html';
 
@@ -11,8 +11,8 @@ const parecePdf = (u) => pareceHttp(u) && /\.pdf(?:$|[?#])/i.test(u);
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.removeAll(() => {
-    chrome.contextMenus.create({ id: 'diarios-link', title: 'Analisar este PDF nos Diários', contexts: ['link'] });
-    chrome.contextMenus.create({ id: 'diarios-pagina', title: 'Analisar este PDF nos Diários', contexts: ['page'], documentUrlPatterns: ['*://*/*.pdf', '*://*/*.pdf?*', '*://*/*.PDF'] });
+    chrome.contextMenus.create({ id: 'diarios-link', title: 'Analisar este PDF no Grifo', contexts: ['link'] });
+    chrome.contextMenus.create({ id: 'diarios-pagina', title: 'Analisar este PDF no Grifo', contexts: ['page'], documentUrlPatterns: ['*://*/*.pdf', '*://*/*.pdf?*', '*://*/*.PDF'] });
     for (const [id, titulo] of [['tcema', 'TCE/MA'], ['dou', 'DOU'], ['doema', 'DOE MA'], ['domslz', 'DOM SLZ']]) {
       chrome.contextMenus.create({ id: `diarios-link-${id}`, parentId: 'diarios-link', title: `como ${titulo}`, contexts: ['link'] });
     }
