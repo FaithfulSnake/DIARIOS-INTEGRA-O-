@@ -416,7 +416,7 @@ function linhaPainel(aba) {
         const anexos = fn ? await fn() : [];
         const nome = `${(em.anexo || em.assunto).replace(/\.(pdf|docx)$/i, '').replace(/[\\/:*?"<>|]+/g, ' ').trim()}.eml`;
         const res = await salvarArquivo(nome, montarEml({ ...em, anexos }), 'message/rfc822');
-        toast(res.salvoNoServidor ? `Salvo em ${res.caminho}` : 'Rascunho baixado.');
+        toast(`Baixado: ${res.nome}`);
       }, { classe: 'btn-sec btn-peq', titulo: 'Rascunho do Outlook, com o anexo quando houver' }) : null));
 }
 

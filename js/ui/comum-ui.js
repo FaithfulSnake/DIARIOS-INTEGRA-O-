@@ -92,11 +92,13 @@ export function cardEmail(st, op = {}) {
   const corpo = textarea(em.corpo, (v) => { em.corpo = v; st.corpoEditado = true; }, { linhas: 10, classe: 'corpo-email' });
   const arquivosSalvos = h('div', { class: 'salvos' });
   const baseNome = (em.anexo || `${em.assunto.slice(0, 40)}`).replace(/\.(pdf|docx)$/i, '').replace(/[\\/:*?"<>|]+/g, ' ').trim();
+  const linhas = new Map();
   const mostrarSalvo = (r, rotulo) => {
-    if (!r?.salvoNoServidor) return;
-    arquivosSalvos.append(h('div', { class: 'salvo' }, h('span', {}, `✔ ${rotulo}: `), h('code', {}, r.caminho),
-      botao('Abrir', () => abrirNoAparelho(r.caminho), { classe: 'btn-peq btn-sec' }),
-      botao('Compartilhar', () => abrirNoAparelho(r.caminho, { compartilhar: true }), { classe: 'btn-peq btn-sec' })));
+    const l = linhaSalvo(r, rotulo);
+    if (!l) return;
+    linhas.get(rotulo)?.remove();
+    linhas.set(rotulo, l);
+    arquivosSalvos.append(l);
   };
   const avisoAnexo = op.aviso || (em.anexo ? (op.anexos ? `O .eml já sai com o anexo "${em.anexo}". No "Copiar corpo"/app de e-mail, anexe à mão.` : `Anexe à mão: ${em.anexo}`) : null);
   const baixarEml = async () => {
@@ -120,12 +122,22 @@ export function cardEmail(st, op = {}) {
     arquivosSalvos);
 }
 
-/** Registra no painel o arquivo salvo (para botões fora do card de e-mail). */
+/** Linha "✔ baixado" com Baixar de novo (e, no Termux, Abrir/Compartilhar). */
 export function linhaSalvo(r, rotulo) {
-  if (!r?.salvoNoServidor) return h('span', { class: 'ajuda' }, `${rotulo} baixado.`);
-  return h('div', { class: 'salvo' }, h('span', {}, `✔ ${rotulo}: `), h('code', {}, r.caminho),
-    botao('Abrir', () => abrirNoAparelho(r.caminho), { classe: 'btn-peq btn-sec' }),
-    botao('Compartilhar', () => abrirNoAparelho(r.caminho, { compartilhar: true }), { classe: 'btn-peq btn-sec' }));
+  if (!r) return null;
+  const nome = r.nome || String(r.caminho || '').split(/[\\/]/).pop();
+  const abrir = async (compartilhar) => {
+    if (!(await abrirNoAparelho(r.caminho, { compartilhar }))) toast('Não consegui abrir aqui. Use o arquivo baixado na pasta Download.', 'erro', 5000);
+  };
+  return h('div', { class: 'salvo' },
+    h('div', { class: 'salvo-tit' }, h('span', { class: 'salvo-ok' }, '✔'), h('span', {}, `${rotulo} baixado`), h('code', {}, nome)),
+    h('div', { class: 'salvo-botoes' },
+      r.baixar ? botao('Baixar de novo', () => r.baixar(), { classe: 'btn-peq btn-sec', icone: '⬇' }) : null,
+      r.salvoNoServidor ? botao('Abrir', () => abrir(false), { classe: 'btn-peq btn-sec' }) : null,
+      r.salvoNoServidor ? botao('Compartilhar', () => abrir(true), { classe: 'btn-peq btn-sec' }) : null),
+    h('p', { class: 'ajuda' }, ehTermux()
+      ? 'Vai para a pasta Download do celular (veja a notificação de download). Se não aparecer, toque em "Baixar de novo".'
+      : 'Vai para a pasta de downloads do navegador. Se não aparecer, clique em "Baixar de novo".'));
 }
 
 /* ------------------------------------------------------- ocorrências */

@@ -43,6 +43,24 @@ export function pastaSaida() {
   return path.resolve(p);
 }
 
+/** Cópia privada do que a tela gera: o navegador baixa daqui para a pasta Download. */
+export function pastaGerados() {
+  const p = path.join(path.dirname(arquivoConfig()), 'gerados');
+  fs.mkdirSync(p, { recursive: true });
+  return p;
+}
+
+/** Apaga cópias com mais de N dias (o arquivo de verdade ficou em Download). */
+export function limparGerados(dias = 15) {
+  const limite = Date.now() - dias * 86400000;
+  let nomes = [];
+  try { nomes = fs.readdirSync(pastaGerados()); } catch { return; }
+  for (const n of nomes) {
+    const c = path.join(pastaGerados(), n);
+    try { if (fs.statSync(c).mtimeMs < limite) fs.rmSync(c, { recursive: true, force: true }); } catch { /* ignora */ }
+  }
+}
+
 export function arquivoConfig() {
   const dir = process.env.DIARIOS_CONFIG_DIR || path.join(os.homedir(), '.diarios');
   fs.mkdirSync(dir, { recursive: true });

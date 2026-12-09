@@ -9,7 +9,8 @@
  *   GET  /api/info                 → identifica o servidor e as pastas
  *   GET  /api/config/<chave>       → lê ~/.diarios/config.json
  *   PUT  /api/config/<chave>       → grava (mesmo arquivo que o comando "diarios" usa)
- *   POST /api/salvar?nome=…        → grava arquivo gerado na pasta de saída
+ *   POST /api/salvar?nome=…        → guarda o arquivo gerado e devolve o link de download
+ *   GET  /api/gerado/<id>/<nome>   → baixa esse arquivo (o navegador põe na pasta Download)
  *   POST /api/abrir                → abre/compartilha um arquivo gerado (termux-open)
  *   POST /api/abrir-url            → abre um site no navegador do celular
  *   GET  /api/recentes             → PDFs/TXT recentes da pasta Download
@@ -21,7 +22,8 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { RAIZ, pastaDownloads, pastaSaida, lerTudo, gravarChave, nomeLivre, arquivoConfig } from './nucleo.mjs';
+import crypto from 'node:crypto';
+import { RAIZ, pastaDownloads, pastaSaida, pastaGerados, limparGerados, lerTudo, gravarChave, nomeLivre, arquivoConfig } from './nucleo.mjs';
 
 const VERSAO = '1.0.0';
 const args = process.argv.slice(2);
@@ -96,6 +98,13 @@ async function abrirComApp(alvo, { compartilhar = false, url = false } = {}) {
   return (await executar('termux-open', compartilhar ? ['--send', alvo] : [alvo])) || (await executar('xdg-open', [alvo]));
 }
 
+/** Content-Disposition que força o download com o nome certo (acentos inclusive). */
+function disposicao(nome) {
+  const ascii = nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7e]|["\\]/g, '_');
+  const utf8 = encodeURIComponent(nome).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${utf8}`;
+}
+
 function quando(ms) {
   const d = new Date(ms);
   const p = (n) => String(n).padStart(2, '0');
@@ -109,7 +118,7 @@ async function api(req, res, url) {
   const metodo = req.method;
 
   if (rota === 'info' && metodo === 'GET') {
-    return json(res, 200, { servidor: 'diarios', versao: VERSAO, saida: pastaSaida(), downloads: pastaDownloads(), config: arquivoConfig(), termux: !!process.env.PREFIX?.includes('com.termux') });
+    return json(res, 200, { servidor: 'diarios', versao: VERSAO, saida: pastaSaida(), downloads: pastaDownloads(), gerados: pastaGerados(), config: arquivoConfig(), termux: !!process.env.PREFIX?.includes('com.termux') });
   }
 
   if (rota.startsWith('config/')) {
@@ -124,16 +133,38 @@ async function api(req, res, url) {
   }
 
   if (rota === 'salvar' && metodo === 'POST') {
-    const nome = url.searchParams.get('nome') || 'arquivo';
     const dados = await lerCorpo(req);
-    const destino = nomeLivre(pastaSaida(), nome);
+    // cada arquivo numa subpasta própria: o download sai com o nome exato, sem "(2)"
+    const id = `${Date.now().toString(36)}${crypto.randomBytes(3).toString('hex')}`;
+    const dir = path.join(pastaGerados(), id);
+    fs.mkdirSync(dir, { recursive: true });
+    const destino = nomeLivre(dir, url.searchParams.get('nome') || 'arquivo');
     fs.writeFileSync(destino, dados);
-    return json(res, 200, { caminho: destino, nome: path.basename(destino) });
+    const nome = path.basename(destino);
+    return json(res, 200, { caminho: destino, nome, url: `api/gerado/${id}/${encodeURIComponent(nome)}` });
+  }
+
+  if (rota.startsWith('gerado/') && (metodo === 'GET' || metodo === 'HEAD')) {
+    const [id, ...resto] = rota.slice('gerado/'.length).split('/');
+    let nome = '';
+    try { nome = decodeURIComponent(resto.join('/')); } catch { /* inválido */ }
+    const real = /^[a-z0-9]+$/.test(id) && nome && !/[\\/]/.test(nome) && dentroDe(path.join(pastaGerados(), id, nome), pastaGerados());
+    if (!real) return json(res, 404, { erro: 'Arquivo não encontrado (gere de novo).' });
+    res.writeHead(200, {
+      'Content-Type': MIME[path.extname(real).toLowerCase()] || 'application/octet-stream',
+      'Content-Length': fs.statSync(real).size,
+      'Content-Disposition': disposicao(nome),
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    if (metodo === 'HEAD') { res.end(); return undefined; }
+    fs.createReadStream(real).pipe(res);
+    return undefined;
   }
 
   if (rota === 'abrir' && metodo === 'POST') {
     const { caminho, compartilhar } = await lerJson(req);
-    const real = caminho && dentroDe(caminho, pastaSaida(), pastaDownloads());
+    const real = caminho && dentroDe(caminho, pastaGerados(), pastaSaida(), pastaDownloads());
     if (!real) return json(res, 403, { erro: 'Só abro arquivos da pasta de saída ou da pasta Download.' });
     return json(res, 200, { ok: await abrirComApp(real, { compartilhar: !!compartilhar }) });
   }
@@ -236,7 +267,8 @@ servidor.on('error', (e) => {
 });
 
 servidor.listen(PORTA, HOST, async () => {
+  limparGerados();
   const endereco = `http://${HOST}:${PORTA}/app.html`;
-  console.log(`\n  Diários dos escritórios — tela no ar\n  ${endereco}\n\n  Arquivos gerados: ${pastaSaida()}\n  Para encerrar: Ctrl+C (ou feche a sessão do Termux)\n`);
+  console.log(`\n  Diários dos escritórios — tela no ar\n  ${endereco}\n\n  O que a tela gera é baixado pelo navegador (pasta Download do celular).\n  Para encerrar: Ctrl+C (ou feche a sessão do Termux)\n`);
   if (ABRIR && !(await abrirComApp(endereco, { url: true }))) console.log('  Abra o endereço acima no navegador do celular.');
 });

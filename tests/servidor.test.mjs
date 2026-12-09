@@ -58,8 +58,43 @@ test('lista e lê os PDFs recentes da pasta Download; grava saída sem sobrescre
   assert.equal((await fetch(`${base}/api/arquivo?caminho=${encodeURIComponent('/etc/passwd')}`)).status, 403);
   const s1 = await (await fetch(`${base}/api/salvar?nome=${encodeURIComponent('../../x.eml')}`, { method: 'POST', body: 'a' })).json();
   const s2 = await (await fetch(`${base}/api/salvar?nome=x.eml`, { method: 'POST', body: 'b' })).json();
-  assert.equal(path.dirname(s1.caminho), path.join(down, 'Diarios'), 'nome com ../ fica na pasta de saída');
+  const gerados = path.join(tmp, 'cfg', 'gerados');
+  assert.ok(s1.caminho.startsWith(gerados + path.sep), 'nome com ../ fica na pasta de gerados');
+  assert.equal(s1.nome, 'x.eml', 'nome sem caminho');
   assert.notEqual(s1.caminho, s2.caminho, 'não sobrescreve');
+  assert.ok(!fs.existsSync(path.join(down, 'Diarios', 'x.eml')), 'a tela não duplica arquivo em Download/Diarios (o navegador baixa)');
+});
+
+test('arquivo gerado sai como download de verdade, com o nome certo', async () => {
+  const nome = '2026.07.29 RELATÓRIO DIÁRIO (rascunho) d\'água.docx';
+  const s = await (await fetch(`${base}/api/salvar?nome=${encodeURIComponent(nome)}`, { method: 'POST', body: 'PK-conteudo' })).json();
+  assert.equal(s.nome, nome);
+  assert.match(s.url, /^api\/gerado\/[a-z0-9]+\//);
+  const r = await fetch(`${base}/${s.url}`);
+  assert.equal(r.status, 200);
+  assert.equal(await r.text(), 'PK-conteudo');
+  const cd = r.headers.get('content-disposition');
+  assert.match(cd, /^attachment;/);
+  assert.match(cd, /filename="2026\.07\.29 RELATORIO DIARIO \(rascunho\) d'agua\.docx"/, 'nome ASCII de reserva');
+  assert.ok(cd.includes(`filename*=UTF-8''${encodeURIComponent(nome).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`), 'nome UTF-8 exato');
+  assert.match(r.headers.get('content-type'), /wordprocessingml/);
+  assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
+  const head = await fetch(`${base}/${s.url}`, { method: 'HEAD' });
+  assert.equal(head.status, 200);
+  // download pela navegação da própria página (Sec-Fetch-Site: same-origin) passa
+  assert.equal((await fetch(`${base}/${s.url}`, { headers: { 'Sec-Fetch-Site': 'same-origin' } })).status, 200);
+  // abusos: outro site, caminho fora, id inválido, arquivo que não existe
+  assert.equal((await fetch(`${base}/${s.url}`, { headers: { 'Sec-Fetch-Site': 'cross-site' } })).status, 403);
+  const id = s.url.split('/')[2];
+  for (const ruim of [`api/gerado/${id}/..%2F..%2Fconfig.json`, `api/gerado/..%2F..%2F/config.json`, `api/gerado/${id}/%2Fetc%2Fpasswd`, `api/gerado/ABC!/x.docx`, `api/gerado/${id}/nao-existe.docx`, 'api/gerado/', `api/gerado/${id}/%E0%A4%A`]) {
+    const rr = await fetch(`${base}/${ruim}`);
+    assert.equal(rr.status, 404, ruim);
+  }
+  // Abrir aceita o arquivo gerado (e recusa fora das pastas)
+  const ab = await fetch(`${base}/api/abrir`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ caminho: s.caminho }) });
+  assert.equal(ab.status, 200);
+  const info = await (await fetch(`${base}/api/info`)).json();
+  assert.equal(info.gerados, path.join(tmp, 'cfg', 'gerados'));
 });
 
 test('recusa outros sites (DNS rebinding e CSRF)', async () => {

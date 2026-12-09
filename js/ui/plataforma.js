@@ -29,17 +29,35 @@ export async function detectarPlataforma() {
 export const ehTermux = () => P.modo === 'termux';
 export const ehExtensao = () => P.modo === 'extensao';
 
-/** Salva um arquivo gerado: no Termux grava na pasta de saída; no resto, baixa pelo navegador. */
+/** Dispara o download de um link do próprio servidor (o navegador põe na pasta Download). */
+function dispararDownload(href, nome) {
+  const a = document.createElement('a');
+  a.href = href; a.download = nome; a.rel = 'noopener'; a.style.display = 'none';
+  document.body.appendChild(a); a.click();
+  setTimeout(() => a.remove(), 2000);
+}
+
+/**
+ * Entrega um arquivo gerado como download de verdade do navegador, nas duas versões.
+ * No Termux o servidor também guarda uma cópia (para Abrir/Compartilhar).
+ * @returns {{nome, caminho, salvoNoServidor, baixar:Function}}
+ */
 export async function salvarArquivo(nome, conteudo, mime = 'application/octet-stream') {
   if (ehTermux()) {
     try {
       const corpo = conteudo instanceof Blob ? conteudo : new Blob([conteudo], { type: mime });
       const r = await fetch(`api/salvar?nome=${encodeURIComponent(nome)}`, { method: 'POST', body: corpo });
-      if (r.ok) return { ...(await r.json()), salvoNoServidor: true };
+      if (r.ok) {
+        const j = await r.json();
+        const baixar = () => dispararDownload(j.url, j.nome);
+        baixar();
+        return { ...j, salvoNoServidor: true, baixar };
+      }
     } catch { /* cai para o download comum */ }
   }
-  baixarArquivo(nome, conteudo, mime);
-  return { caminho: nome, salvoNoServidor: false };
+  const baixar = () => baixarArquivo(nome, conteudo, mime);
+  baixar();
+  return { caminho: nome, nome, salvoNoServidor: false, baixar };
 }
 
 export async function abrirNoAparelho(caminho, { compartilhar = false } = {}) {
